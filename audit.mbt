@@ -600,7 +600,15 @@ pub fn audit_gerber_pair(
     )
   }
   let issues : Array[LayerIssue] = []
-  let top = match parse_layer_slot(top_input, top_source, Top, cell) {
+  let allow_repeated_outline_closure = policy.allow_repeated_outline_closure
+  let top = match
+    parse_layer_slot(
+      top_input,
+      top_source,
+      Top,
+      cell,
+      allow_repeated_outline_closure~,
+    ) {
     Ok(document) => Some(document)
     Err(issue) => {
       issues.push(issue)
@@ -608,7 +616,14 @@ pub fn audit_gerber_pair(
     }
   }
   let bottom = match
-    parse_layer_slot(bottom_input, bottom_source, Bottom, cell, reference=top) {
+    parse_layer_slot(
+      bottom_input,
+      bottom_source,
+      Bottom,
+      cell,
+      reference=top,
+      allow_repeated_outline_closure~,
+    ) {
     Ok(document) => Some(document)
     Err(issue) => {
       issues.push(issue)

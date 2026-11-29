@@ -36,6 +36,12 @@ pkgtype(kind: "executable")
 
 `lookup_reference(report, baseline, delivery, policy, reference)` 接收同一次核对的原始报告、坐标表和配置。返回 `found`，找到时还包含两表板面、差异、相关拼板单元和铜层证据摘要。传入完整报告可以查到网页预览省略的位号。
 
+清除图形引起的复查项会附上 `copper.clearance`，包括焊盘引脚、中心坐标、对象和语句编号，以及清除对象的包围范围。
+
+## 预览导入配置
+
+`inspect_placement_pair` 可在编写配置前读取两张表的可选坐标列、板面计数和共同位号。长度单位仍由导出设置决定。生成配置后可用 `validate_placement_setup` 校验坐标列及同面基准，再调用现有核对入口。
+
 ## 机器读取报告契约
 
 [接口契约.json](接口契约.json)由 MoonBit 代码生成，可用 JSON Schema 2020-12 验证报告。它描述正常报告、输入错误、常用定位结构，并附退出码和文件字节上限。其余诊断语义见[核对规则](audit.md)。CLI 可用 `--report-schema` 输出同一份结构。

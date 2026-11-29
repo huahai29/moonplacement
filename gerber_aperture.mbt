@@ -211,6 +211,7 @@ fn macro_aperture(
   params : Array[Double],
   unit : Double,
   source : String,
+  state : GerberState,
 ) -> Aperture raise GerberError {
   let variables : Map[Int32, Double] = Map([])
   for i, value in params {
@@ -277,7 +278,7 @@ fn macro_aperture(
       (Rectangle(width, height), { x: x * unit, y: y * unit, }, angle)
     }
     Some([4.0, 1.0, count, ..]) =>
-      outline_macro(primitives[0], count, unit, source, name)
+      outline_macro(primitives[0], count, unit, source, name, state)
     Some([5.0, 1.0, sides, x, y, diameter, angle]) if sides >= 3.0 &&
       sides <= 12.0 &&
       sides == sides.to_int().to_double() &&

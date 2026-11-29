@@ -84,8 +84,14 @@ pub fn parse_gerber_cell(
   column~ : Int32,
   source~ : String,
   reference? : GerberDocument,
+  allow_repeated_outline_closure~ : Bool = false,
 ) -> GerberDocument raise GerberError {
-  let (document, base) = parse_gerber_layer(text, source, keep_panel_base=true)
+  let (document, base) = parse_gerber_layer(
+    text,
+    source,
+    keep_panel_base=true,
+    allow_repeated_outline_closure~,
+  )
   select_gerber_cell(document, row, column, source, reference, base)
 }
 

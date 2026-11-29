@@ -245,6 +245,7 @@ fn load_layer(
   cell : (Int32, Int32)?,
   role : String,
   fingerprints : Array[@placement.ReceiptInput]?,
+  allow_repeated_outline_closure : Bool,
 ) -> @placement.GerberDocument raise @placement.InputError {
   let text = load_file(
     path,
@@ -254,9 +255,19 @@ fn load_layer(
   )
   try {
     if cell is Some((row, column)) {
-      @placement.parse_gerber_cell(text, row~, column~, source=path)
+      @placement.parse_gerber_cell(
+        text,
+        row~,
+        column~,
+        source=path,
+        allow_repeated_outline_closure~,
+      )
     } else {
-      @placement.parse_gerber(text, source=path)
+      @placement.parse_gerber(
+        text,
+        source=path,
+        allow_repeated_outline_closure~,
+      )
     }
   } catch {
     @placement.InvalidGerber(field, message) =>
@@ -342,7 +353,15 @@ fn run() -> Int32 raise @placement.InputError {
     )
   } else {
     let top = if positional.length() == 4 {
-      Some(load_layer(positional[3], args.cell, "top_gerber", fingerprints))
+      Some(
+        load_layer(
+          positional[3],
+          args.cell,
+          "top_gerber",
+          fingerprints,
+          policy.allow_repeated_outline_closure,
+        ),
+      )
     } else {
       None
     }

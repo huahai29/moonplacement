@@ -352,6 +352,38 @@ test "thermal, polygon and vector macros use their distinct geometry" {
 }
 
 ///|
+test "only one exact repeated closing vertex can be repaired" {
+  let raw = macro_flash("4,1,4,0,0,2,0,0,2,0,0,0,0,0")
+  let strict = Ok(parse_gerber(raw, source="outline")) catch {
+    error => Err(error)
+  }
+  guard! strict is Err(InvalidGerber("outline", _))
+  let repaired = parse_gerber(
+    raw,
+    source="outline",
+    allow_repeated_outline_closure=true,
+  )
+  assert_eq(repaired.warnings.length(), 1)
+  guard! gerber_pads(repaired) is [pad]
+  assert_eq(pad.area, 2.0)
+  for
+    input in [
+      "4,1,4,0,0,2,0,2,0,0,2,0,0,0", "4,1,5,0,0,2,2,0,2,2,0,0,0,0,0,0", "4,1,5,0,0,2,0,0,2,0,0,0,0,0,0,0",
+    ] {
+    let invalid = Ok(
+      parse_gerber(
+        macro_flash(input),
+        source="outline",
+        allow_repeated_outline_closure=true,
+      ),
+    ) catch {
+      error => Err(error)
+    }
+    guard! invalid is Err(InvalidGerber("outline", _))
+  }
+}
+
+///|
 test "multiple clear circles subtract disjoint area and shift the copper centroid" {
   let doc = parse_gerber(
     macro_flash("21,1,6,4,0,0,0*1,0,1,-1,0*1,0,2,1,0"),

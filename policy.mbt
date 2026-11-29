@@ -63,6 +63,7 @@ pub struct Policy {
   priv pad_mm : Double
   priv placement_import : PlacementImport?
   priv pad_origins : PadOrigins
+  allow_repeated_outline_closure : Bool
 }
 
 ///|
@@ -196,7 +197,7 @@ pub fn read_policy(input : String) -> Policy raise InputError {
   let fields = policy_fields(document, "", [
     "baseline", "delivery", "anchors", "rotation", "alignment", "position_tolerance_mm",
     "angle_tolerance_deg", "anchor_tolerance_mm", "pad_tolerance_mm", "placement_import",
-    "pad_origins",
+    "pad_origins", "allow_repeated_outline_closure",
   ])
   for name in ["baseline", "delivery"] {
     if fields.get(name) is Some(value) {
@@ -234,6 +235,12 @@ pub fn read_policy(input : String) -> Policy raise InputError {
   }
   let alignment = read_alignment(document)
   let pad_mm = read_optional_tolerance(document, "pad_tolerance_mm", 0.1)
+  let allow_repeated_outline_closure = match
+    fields.get("allow_repeated_outline_closure") {
+    None | Some(False) => false
+    Some(True) => true
+    _ => raise InvalidInput("allow_repeated_outline_closure", "需要布尔值")
+  }
   {
     baseline,
     delivery,
@@ -250,5 +257,6 @@ pub fn read_policy(input : String) -> Policy raise InputError {
     pad_mm,
     placement_import: read_placement_import(document, anchors),
     pad_origins: read_pad_origins(document),
+    allow_repeated_outline_closure,
   }
 }

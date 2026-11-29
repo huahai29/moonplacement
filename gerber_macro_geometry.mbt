@@ -37,6 +37,7 @@ fn outline_macro(
   unit : Double,
   source : String,
   name : String,
+  state : GerberState,
 ) -> (Shape, Point, Double) raise GerberError {
   let invalid = InvalidGerber(
     source,
@@ -45,12 +46,17 @@ fn outline_macro(
   if count < 3.0 || count > 5000.0 || count != count.to_int().to_double() {
     raise invalid
   }
-  let n = count.to_int()
-  if fields.length() != 6 + 2 * n ||
-    fields[3] != fields[3 + 2 * n] ||
-    fields[4] != fields[4 + 2 * n] {
+  let declared = count.to_int()
+  if fields.length() != 6 + 2 * declared ||
+    fields[3] != fields[3 + 2 * declared] ||
+    fields[4] != fields[4 + 2 * declared] {
     raise invalid
   }
+  let repair = state.allow_repeated_outline_closure &&
+    declared > 3 &&
+    fields[3] == fields[3 + 2 * (declared - 1)] &&
+    fields[4] == fields[4 + 2 * (declared - 1)]
+  let n = if repair { declared - 1 } else { declared }
   let origin : Point = { x: fields[3] * unit, y: fields[4] * unit, }
   let points : Array[Point] = []
   for i in 0..<n {
@@ -82,6 +88,12 @@ fn outline_macro(
   let area = polygon_area(points).abs()
   if !(area > 0.0) || area.is_inf() {
     raise invalid
+  }
+  if repair {
+    let note = "光圈宏 \{name}：移除一个重复闭合点（\{declared} → \{n}）"
+    if !state.warnings.contains(note) {
+      state.warnings.push(note)
+    }
   }
   let center = polygon_centroid(points)
   (

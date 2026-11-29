@@ -232,9 +232,11 @@ fn report_board(
   pad_differences : Array[Json],
   preview : Bool,
   focus : String?,
+  clearance : Json?,
 ) -> String {
   let count = json_int(report, "baseline_count")
-  if preview && count > PREVIEW_MARKER_LIMIT {
+  let large_preview = preview && count > PREVIEW_MARKER_LIMIT
+  if large_preview && clearance is None {
     return "<p>板图含 \{count} 个器件。下载 HTML 查看完整板图。</p>"
   }
   let excluded : Map[String, Bool] = Map([])
@@ -246,7 +248,13 @@ fn report_board(
       }
     }
   }
-  let rows = if excluded.is_empty() {
+  let rows = if large_preview {
+    let selected : Map[String, Placement] = Map([])
+    if focus is Some(refdes) && baseline.rows.get(refdes) is Some(part) {
+      selected[refdes] = part
+    }
+    selected
+  } else if excluded.is_empty() {
     baseline.rows
   } else {
     scoped_rows(baseline.rows, Excluded(excluded)).0
@@ -285,6 +293,22 @@ fn report_board(
     min_y = min_y.min(point.y)
     max_y = max_y.max(point.y)
   }
+  let witness = match clearance {
+    Some({ "pad": pad, "object": { "bounds_mm": bounds, .. }, .. }) => {
+      let pad_x = json_double(pad, "x_mm")
+      let pad_y = json_double(pad, "y_mm")
+      let x1 = json_double(bounds, "min_x")
+      let y1 = json_double(bounds, "min_y")
+      let x2 = json_double(bounds, "max_x")
+      let y2 = json_double(bounds, "max_y")
+      min_x = min_x.min(x1).min(pad_x)
+      max_x = max_x.max(x2).max(pad_x)
+      min_y = min_y.min(y1).min(pad_y)
+      max_y = max_y.max(y2).max(pad_y)
+      Some((pad_x, pad_y, x1, y1, x2, y2))
+    }
+    _ => None
+  }
   if min_x > max_x {
     min_x = 0.0
     max_x = 10.0
@@ -300,6 +324,11 @@ fn report_board(
     (height - 2.0 * padding) / span_y,
   )
   let svg = StringBuilder()
+  if large_preview {
+    svg.write_string(
+      "<p>已定位所选证据。下载 HTML 查看完整板图。</p>",
+    )
+  }
   svg.write_string(
     "<svg viewBox=\"0 0 640 480\" xmlns=\"http://www.w3.org/2000/svg\">",
   )
@@ -309,6 +338,11 @@ fn report_board(
   svg.write_string(
     "<rect x=\"0\" y=\"0\" width=\"640\" height=\"480\" fill=\"#fafafa\" stroke=\"#dddddd\"/>",
   )
+  if witness is Some((_, _, x1, y1, x2, y2)) {
+    svg.write_string(
+      "<rect x=\"\{padding + (x1 - min_x) * scale}\" y=\"\{height - padding - (y2 - min_y) * scale}\" width=\"\{(x2 - x1) * scale}\" height=\"\{(y2 - y1) * scale}\" fill=\"#e88a2226\" stroke=\"#9b5200\" stroke-dasharray=\"5 3\" data-clearance-bounds=\"true\"/>",
+    )
+  }
   for part in rows.values() {
     let point = position(part, units, negate_bottom_x)
     let cx = padding + (point.x - min_x) * scale
@@ -347,7 +381,17 @@ fn report_board(
       }
     }
   }
+  if witness is Some((x, y, _, _, _, _)) {
+    svg.write_string(
+      "<circle cx=\"\{padding + (x - min_x) * scale}\" cy=\"\{height - padding - (y - min_y) * scale}\" r=\"7\" fill=\"#fff\" stroke=\"#9b5200\" stroke-width=\"3\" data-clearance-pad=\"true\"/>",
+    )
+  }
   svg.write_string("</svg>")
+  if witness is Some(_) {
+    svg.write_string(
+      "<p>橙色圆圈标出焊盘中心，虚线框标出清除对象的包围范围。</p>",
+    )
+  }
   svg.write_string(
     "<p style=\"font-size:12px;color:#666\">绿：一致，红：器件差异，橙：铜层差异；红箭头表示位置偏差。</p>",
   )
@@ -358,7 +402,7 @@ fn report_board(
 /// Render a self-contained HTML report. Baseline positions are normalized using
 /// the report's coordinate convention before plotting position offsets.
 pub fn render_html(report : Json, baseline : PlacementTable) -> String {
-  render_report(report, baseline, preview=false, focus=None)
+  render_report(report, baseline, preview=false, focus=None, clearance=None)
 }
 
 ///|
@@ -367,8 +411,15 @@ pub fn render_html_preview(
   report : Json,
   baseline : PlacementTable,
   focus? : String,
+  clearance? : Json,
 ) -> String {
-  render_report(report, baseline, preview=true, focus=focus.map(designator))
+  render_report(
+    report,
+    baseline,
+    preview=true,
+    focus=focus.map(designator),
+    clearance~,
+  )
 }
 
 ///|
@@ -377,6 +428,7 @@ fn render_report(
   baseline : PlacementTable,
   preview~ : Bool,
   focus~ : String?,
+  clearance~ : Json?,
 ) -> String {
   let status = json_string(report, "status")
   let reason = json_string(report, "reason")
@@ -423,10 +475,29 @@ fn render_report(
       "<p>在线预览。下载报告可查看完整明细和原始 JSON。</p>",
     )
   }
-  html.write_string(import_html(report, preview))
-  html.write_string(
-    report_board(report, baseline, differences, pad_differences, preview, focus),
+  let board = report_board(
+    report, baseline, differences, pad_differences, preview, focus, clearance,
   )
+  if clearance is Some(_) {
+    html.write_string(board)
+  }
+  html.write_string(import_html(report, preview))
+  let compatibility = json_array(report, "pad_warnings").filter(item => {
+    json_string(item, "message").has_prefix("光圈宏 ")
+  })
+  for index in 0..<detail_limit(compatibility.length(), preview) {
+    let warning = compatibility[index]
+    let side = if json_string(warning, "side") == "top" {
+      "顶面"
+    } else {
+      "底面"
+    }
+    let message = escape_html(json_string(warning, "message"), preview~)
+    html.write_string("<p>\{side} · \{message}</p>")
+  }
+  if clearance is None {
+    html.write_string(board)
+  }
   html.write_string("<h2>器件差异</h2>")
   html.write_string(differences_table(differences, preview))
   html.write_string("<h2>铜层核对</h2>")

@@ -1,4 +1,4 @@
-import { audit_files, export_audit, find_audit_reference, receiptBuildSha256 } from './engine.mjs';
+import { audit_files, audit_findings, export_audit, find_audit_reference, inspect_tables, receiptBuildSha256, validate_placement_policy } from './engine.mjs';
 
 const PREVIEW_BYTES = 256 * 1024;
 
@@ -29,6 +29,14 @@ self.onmessage = ({ data }) => {
       sendPreview(audit(data.input));
     } else if (data.action === 'lookup') {
       sendPreview(JSON.parse(find_audit_reference(data.reference)));
+    } else if (data.action === 'findings') {
+      self.postMessage(JSON.parse(audit_findings(data.group, data.page)));
+    } else if (data.action === 'inspect') {
+      const { baseline, delivery } = data;
+      self.postMessage(JSON.parse(inspect_tables(baseline.text, baseline.name, delivery.text, delivery.name)));
+    } else if (data.action === 'validatePolicy') {
+      const { baseline, delivery, policy } = data;
+      self.postMessage(JSON.parse(validate_placement_policy(baseline.text, baseline.name, delivery.text, delivery.name, policy)));
     } else {
       const content = export_audit(data.format);
       if (!content) throw new Error('Missing audit export');
@@ -38,6 +46,10 @@ self.onmessage = ({ data }) => {
   } catch {
     self.postMessage({ error: data.action === 'audit'
       ? '核对程序未能完成。请检查文件，或使用命令行工具复查。'
-      : data.action === 'lookup' ? '位号查询失败，请重新核对。' : '生成报告失败。请重新核对，或使用命令行工具导出。' });
+      : data.action === 'lookup' ? '位号查询失败，请重新核对。'
+      : data.action === 'findings' ? '读取问题清单失败，请重新核对。'
+      : data.action === 'inspect' ? '读取坐标表预览失败。'
+      : data.action === 'validatePolicy' ? '生成的配置无法核对。'
+      : '生成报告失败。请重新核对，或使用命令行工具导出。' });
   }
 };

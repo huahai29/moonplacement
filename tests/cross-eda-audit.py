@@ -87,6 +87,73 @@ def pad_item(report, ref):
     return next(item["evidence"] for item in report["pad_evidence"] if item["ref"] == ref)
 
 
+def top_origin_offsets():
+    """Integrate the pinned KiCad footprint geometry independently of Gerber."""
+    fixture = json.loads((FIXTURE / "q1-u2-design-pads.json").read_text(encoding="utf-8"))
+    for ref, part in fixture.items():
+        rectangles = [(Decimal(x), Decimal(y), Decimal(w) * Decimal(h))
+                      for _, x, y, w, h in part["rect_pads"]]
+        if "custom_pad" in part:
+            pad = part["custom_pad"]
+            cx, cy = map(Decimal, pad["anchor_center_mm"])
+            w, h = (Decimal(s) / 2 for s in pad["anchor_size_mm"])
+            polygon = [tuple(map(Decimal, vertex)) for vertex in pad["polygon_mm"]]
+            edges = list(zip(polygon, polygon[1:] + polygon[:1]))
+            assert all(xa == xb or ya == yb for (xa, ya), (xb, yb) in edges)
+            xs = sorted({-w, w, *(x for x, _ in polygon)})
+            ys = sorted({-h, h, *(y for _, y in polygon)})
+            for x0, x1 in zip(xs, xs[1:]):
+                for y0, y1 in zip(ys, ys[1:]):
+                    x, y = (x0 + x1) / 2, (y0 + y1) / 2
+                    crossings = sum(xa == xb and xa > x and min(ya, yb) < y < max(ya, yb)
+                                    for (xa, ya), (xb, yb) in edges)
+                    if crossings % 2 or (abs(x) < w and abs(y) < h):
+                        rectangles.append((cx + x, cy + y, (x1 - x0) * (y1 - y0)))
+        total = sum(area for _, _, area in rectangles)
+        # The fixture places both footprints at -90° on the front of the PCB.
+        assert part["rotation_deg"] == -90
+        dx = -sum(y * area for _, y, area in rectangles) / total
+        dy = -sum(x * area for x, _, area in rectangles) / total
+        yield ref, (float(dx), float(dy)), part["origin_pcb_mm"]
+
+
+def verify_top_copper(kicad, kicad_file, easyeda_file, corrected_policy, shifted_files):
+    policy = OUTPUT / "policy-compatible-outline.json"
+    compatible = {**corrected_policy, "allow_repeated_outline_closure": True}
+    save_json(policy, compatible)
+    report = run("18-compatible-raw-dual-copper", CLI,
+                 [kicad_file, easyeda_file, policy, TOP, BOTTOM], exit_code=1)
+    assert report["pad_layers"] == [
+        dict(side="top", status="complete", checked=53, targets=53),
+        dict(side="bottom", status="complete", checked=44, targets=44),
+    ]
+    assert report["differences"] == []
+    assert component_pairs(report["pad_differences"]) == [("Q1", "pad_offset"), ("U2", "pad_offset")]
+    repairs = [item for item in report["pad_warnings"] if "FreePoly0" in item["message"]]
+    assert repairs == [dict(side="top", message="光圈宏 FreePoly0：移除一个重复闭合点（21 → 20）")]
+    origin_rules = list(compatible["pad_origins"])
+    for ref, (dx, dy), (x, y) in top_origin_offsets():
+        assert close(float(kicad[ref]["PosX"]), float(x))
+        assert close(float(kicad[ref]["PosY"]), -float(y))
+        assert close(pad_item(report, ref)["distance_mm"], math.hypot(dx, dy))
+        origin_rules.append(dict(ref=ref, mode="offset", side="top",
+                                 angle_deg=-90, dx_mm=dx, dy_mm=dy,
+                                 source="Antmicro KiCad 4d3e9e2 footprint copper"))
+
+    save_json(policy, {**compatible, "pad_origins": origin_rules})
+    clean = run("19-compatible-with-design-origins", CLI,
+                [kicad_file, easyeda_file, policy, TOP, BOTTOM], exit_code=0)
+    assert clean["pad_checked"] == 97 and clean["pad_differences"] == []
+    for ref in ("Q1", "U2"):
+        assert pad_item(clean, ref)["origin"]["status"] == "corrected"
+        assert close(pad_item(clean, ref)["distance_mm"], 0.0)
+    shifted = run("20-compatible-with-c17-shift", CLI,
+                  [*shifted_files, policy, TOP, BOTTOM], exit_code=1)
+    assert shifted["pad_checked"] == 97 and shifted["differences"] == []
+    assert component_pairs(shifted["pad_differences"]) == [("C17", "pad_offset")]
+    assert close(pad_item(shifted, "C17")["distance_mm"], float(OFFSET))
+
+
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for entry in (FIXTURE / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
@@ -240,6 +307,8 @@ def main():
                          [changed_kicad, changed_easyeda, manual_review, BOTTOM], exit_code=0)
     assert review_shifted["status"] == "different"
     assert component_pairs(review_shifted["pad_differences"]) == [(TARGET, "pad_offset")]
+    verify_top_copper(kicad, kicad_file, easyeda_file, corrected_policy,
+                      [changed_kicad, changed_easyeda])
 
     save_json(OUTPUT / "summary.json", dict(
         raw_table_counts={"kicad": len(kicad), "easyeda_pro": len(easyeda)},
@@ -250,7 +319,7 @@ def main():
         dual_layer_without_other_differences=no_other_difference["status"],
         j1_design_offset_mm={"x": dx, "y": dy}, corrected_bottom_cases=corrected_runs,
     ))
-    print("KiCad / EasyEDA Pro: 97 shared references, 44 bottom targets, J1 corrected; J1 and C17 shifts detected")
+    print("KiCad / EasyEDA Pro: 53 top + 44 bottom checks; Q1, U2 and J1 design origins verified; C17 0.30 mm shift detected")
 
 
 if __name__ == "__main__":

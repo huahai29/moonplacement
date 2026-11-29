@@ -25,6 +25,21 @@ KiCad 导出 97 个贴装位号，顶面 53 个、底面 44 个。嘉立创导�
 
 此板的原始顶铜光圈宏 `FreePoly0` 在闭合处重复写入顶点。CLI 同时读取两层时，把顶铜标为 `failed`，仍能检查底铜的 44 个位号。原始两表加校正规则时，底铜通过，双面报告整体为 `indeterminate`。[Gerber 2024.05 §4.5.1.6、§4.10.3](https://www.ucamco.com/files/downloads/file_en/456/gerber-layer-format-specification-revision-2024-05_en.pdf)
 
+## 用原始顶铜核对 Q1 与 U2
+
+在核对配置增加 `"allow_repeated_outline_closure": true` 后，`FreePoly0` 的零长度闭合边在解析时移除。报告在 `pad_warnings` 记录宏名与顶点数从 21 变为 20。使用原始四份文件，顶铜核验 53 个位号，底铜核验 44 个位号。
+
+验收脚本独立读取[原版 KiCad 封装的焊盘参数](../examples/hardware/antmicro-usb-c-power-adapter/q1-u2-design-pads.json)。Q1 的自定义焊盘按锚定矩形与正交多边形的并集求质心。U2 按 32 个矩形焊盘加权，每个焊盘各计一次。两个封装都以 −90° 放置，局部坐标换到 Gerber 的 Y 向上坐标系后得到以下偏移。[Q1 原始封装](https://github.com/antmicro/usb-c-power-adapter/blob/4d3e9e289a294f7953bf48dde6c96af8327a0611/usb-c-power-adapter.kicad_pcb#L58239) · [U2 原始封装](https://github.com/antmicro/usb-c-power-adapter/blob/4d3e9e289a294f7953bf48dde6c96af8327a0611/usb-c-power-adapter.kicad_pcb#L155060)
+
+| 位号 | 原点至质心的 X / Y（mm） | 校正前距离（mm） |
+| --- | --- | --- |
+| Q1 | +0.000253498 / −0.202680053 | 0.202680212 |
+| U2 | −0.259406009 / −0.133374305 | 0.291685075 |
+
+两套坐标表的封装原点与 KiCad 设计一致。将独立求得的两组偏移写入校正规则后，原始四份文件通过。两表同时移动 C17 的 X 坐标 0.30 mm 后，仍能唯一检出 C17 的铜层超限。
+
+从 GitHub 源码运行 `moon build --target js` 和 `python tests/cross-eda-audit.py`。`_build/cross-eda/validation/` 中的 `18-*`、`19-*`、`20-*` 报告分别对应启用兼容、启用校正和移动 C17 的核验。
+
 ## 复现
 
 在 MoonPlacement 仓库根目录运行：

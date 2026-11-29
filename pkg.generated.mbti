@@ -33,13 +33,15 @@ pub fn gerber_pads(GerberDocument) -> Array[CopperPad]
 
 pub fn input_error_report(String, String) -> @json.Json
 
+pub fn inspect_placement_pair(String, String, baseline_source~ : String, delivery_source~ : String) -> @json.Json raise InputError
+
 pub fn lookup_reference(@json.Json, PlacementTable, PlacementTable, Policy, String) -> @json.Json
 
 pub fn pad_groups(Array[CopperPad]) -> Map[String, Array[CopperPad]]
 
-pub fn parse_gerber(String, source~ : String) -> GerberDocument raise GerberError
+pub fn parse_gerber(String, source~ : String, allow_repeated_outline_closure? : Bool) -> GerberDocument raise GerberError
 
-pub fn parse_gerber_cell(String, row~ : Int32, column~ : Int32, source~ : String, reference? : GerberDocument) -> GerberDocument raise GerberError
+pub fn parse_gerber_cell(String, row~ : Int32, column~ : Int32, source~ : String, reference? : GerberDocument, allow_repeated_outline_closure? : Bool) -> GerberDocument raise GerberError
 
 pub fn polygon_area(Array[Point]) -> Double
 
@@ -57,11 +59,13 @@ pub fn register(Array[Point], Array[Point], TransformModel, Double) -> Registrat
 
 pub fn render_html(@json.Json, PlacementTable) -> String
 
-pub fn render_html_preview(@json.Json, PlacementTable, focus? : String) -> String
+pub fn render_html_preview(@json.Json, PlacementTable, focus? : String, clearance? : @json.Json) -> String
 
 pub fn report_contract() -> @json.Json
 
 pub fn select_panel_cell(GerberDocument, row~ : Int32, column~ : Int32, source~ : String, reference? : GerberDocument) -> GerberDocument raise GerberError
+
+pub fn validate_placement_setup(String, String, String, baseline_source~ : String, delivery_source~ : String) -> Unit raise InputError
 
 // Errors
 pub(all) suberror GerberError {
@@ -173,6 +177,7 @@ pub struct Point {
 pub fn Point::new(Double, Double) -> Self
 
 pub struct Policy {
+  allow_repeated_outline_closure : Bool
   // private fields
 }
 

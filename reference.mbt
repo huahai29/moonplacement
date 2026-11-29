@@ -63,7 +63,10 @@ pub fn lookup_reference(
       continue
     }
     if json_get(item, "evidence") is Some(evidence) {
-      for name in ["status", "reason", "distance_mm", "within_tolerance"] {
+      for
+        name in [
+          "status", "reason", "distance_mm", "within_tolerance", "clearance",
+        ] {
         if json_get(evidence, name) is Some(value) {
           copper[name] = value
         }

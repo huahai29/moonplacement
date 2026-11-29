@@ -27,6 +27,9 @@ test('D1 sample downloads both report formats and a receipt for the same audit',
   const preview = page.frameLocator('#report-frame');
   await expect(preview.getByText('顶面拼板单元：第 2 行，第 2 列。')).toBeVisible();
   await expect(preview.getByRole('cell', { name: 'D1', exact: true })).toBeVisible();
+  await expect(page.locator('#finding-count')).toHaveText('第 1–1 条，共 1 条');
+  await page.getByRole('button', { name: /D1.*铜层偏差/ }).click();
+  await expect(page.locator('#reference-result').getByRole('heading', { name: 'D1' })).toBeVisible();
   const lookedUp = await lookup(page, ' d1 ');
   await expect(lookedUp.getByRole('heading', { name: 'D1' })).toBeVisible();
   await expect(lookedUp).toContainText('顶面第 2 行第 2 列');
@@ -59,6 +62,57 @@ test('D1 sample downloads both report formats and a receipt for the same audit',
     return { role, bytes: bytes.length, sha256: sha256(bytes) };
   })));
   expect(errors).toEqual([]);
+});
+
+test('grouped review leads to the pin and Gerber clearance object', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#baseline').setInputFiles(example('baseline.csv'));
+  await page.locator('#delivery').setInputFiles(example('delivery-ok.csv'));
+  await page.locator('#policy').setInputFiles(example('policy.json'));
+  await page.locator('#top').setInputFiles(example('gerber/arc-clearance.gbr'));
+  await page.getByRole('button', { name: '开始核对' }).click();
+  await expect(page.locator('#finding-group')).toHaveValue('review');
+  await page.getByRole('button', { name: /C1.*可能影响焊盘/ }).click();
+  const evidence = page.locator('#reference-result');
+  await expect(evidence).toContainText('引脚 1 · 焊盘中心 (30, 10) mm · Gerber 语句 #11');
+  await expect(evidence).toContainText('清除圆弧对象 #6 · Gerber 语句 #31');
+  await evidence.getByRole('button', { name: '在板图上查看证据' }).click();
+  const preview = page.frameLocator('#report-frame');
+  await expect(preview.locator('[data-clearance-pad="true"]')).toHaveCount(1);
+  await expect(preview.locator('[data-clearance-bounds="true"]')).toHaveCount(1);
+});
+
+test('preview requires an explicit coordinate basis and generates a usable policy', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#baseline').setInputFiles(example('baseline.csv'));
+  const rows = (await readFile(example('delivery-ok.csv'), 'utf8')).trim().split(/\r?\n/);
+  const withBothChoices = rows.map((line, index) => {
+    if (index === 0) return line + ',Ref X,Ref Y';
+    const [, x, y] = line.split(',');
+    return `${line},${x},${y}`;
+  }).join('\n');
+  await page.locator('#delivery').setInputFiles({
+    name: 'two-coordinate-choices.csv', mimeType: 'text/csv', buffer: Buffer.from(withBothChoices),
+  });
+  await page.getByRole('button', { name: '预览两张坐标表' }).click();
+  await expect(page.locator('#inspection-summary')).toContainText('共有 8 个共同位号');
+  await expect(page.locator('#delivery-coordinates')).toHaveValue('');
+  await expect(page.locator('#delivery-coordinates option')).toHaveText([
+    '请选择坐标口径', 'Mid X / Mid Y（中心）', 'Ref X / Ref Y（原点）',
+  ]);
+  await page.locator('#baseline-unit').selectOption('mm');
+  await page.locator('#delivery-unit').selectOption('in');
+  await page.getByRole('button', { name: '应用并下载配置' }).click();
+  await expect(page.locator('#inspection-message')).toHaveText('请确认送厂表的单位和坐标口径。');
+  await page.locator('#delivery-coordinates').selectOption('ref');
+  await page.locator('#policy-anchors').fill('R1, C1, R2, Missing');
+  await page.getByRole('button', { name: '应用并下载配置' }).click();
+  await expect(page.locator('#inspection-message')).toContainText('MISSING');
+  await page.locator('#policy-anchors').fill('R1, C1, R2, R3');
+  const policy = JSON.parse(await download(page, '应用并下载配置', 'moonplacement-policy.json'));
+  expect(policy.placement_import.delivery.coordinates).toBe('ref');
+  await page.getByRole('button', { name: '开始核对' }).click();
+  await expect(page.getByRole('status')).toHaveText('核对通过');
 });
 
 test('local files stay in the browser and invalid UTF-8 is reported', async ({ page }) => {
@@ -161,6 +215,8 @@ test('the workbench reports a failed top layer alongside independently verified 
   const preview = page.frameLocator('#report-frame');
   await expect(preview.getByText(/顶铜核验失败.*MO 单位/)).toBeVisible();
   await expect(preview.getByText('底铜已核验全部位号（3 / 3）')).toBeVisible();
+  await expect(page.locator('#finding-group')).toHaveValue('layers');
+  await expect(page.locator('#finding-items')).toContainText(/顶面.*MO 单位/);
 
   const shifted = (await readFile(bottom, 'utf8')).replace('X25000000', 'X25300000');
   await page.locator('#bottom').setInputFiles({
@@ -230,7 +286,10 @@ test('100,000 components keep the initial worker response small and export all f
   await expect(preview.getByText('板图含 100000 个器件。下载 HTML 查看完整板图。')).toBeVisible();
   await expect(preview.getByRole('row')).toHaveCount(33);
   await expect(preview.getByRole('heading', { name: '原始 JSON' })).toHaveCount(0);
-  expect(await page.evaluate(() => window.workerActions)).toEqual(['audit']);
+  await expect(page.locator('#finding-count')).toHaveText('第 1–12 条，共 99996 条');
+  await page.getByRole('button', { name: '下一页' }).click();
+  await expect(page.locator('#finding-count')).toHaveText('第 13–24 条，共 99996 条');
+  expect(await page.evaluate(() => window.workerActions)).toEqual(['audit', 'findings', 'findings']);
   const [initial] = await page.evaluate(() => window.workerResponses);
   expect(initial.keys).toEqual(['html', 'summary']);
   expect(initial.bytes).toBeLessThan(12 * 1024);
@@ -239,7 +298,7 @@ test('100,000 components keep the initial worker response small and export all f
   await expect(last.getByRole('heading', { name: 'P99995' })).toBeVisible();
   await expect(last).toContainText('位置偏差 1 mm');
   await expect(preview.locator('circle[data-focused="true"]')).toHaveCount(0);
-  expect(await page.evaluate(() => window.workerResponses[1].keys)).toEqual(['html', 'reference']);
+  expect(await page.evaluate(() => window.workerResponses[3].keys)).toEqual(['html', 'reference']);
 
   const report = JSON.parse(await download(page, '下载 JSON', 'moonplacement-report.json'));
   expect(report.status).toBe('different');
@@ -248,8 +307,8 @@ test('100,000 components keep the initial worker response small and export all f
   const html = await download(page, '下载 HTML', 'moonplacement-report.html');
   expect(html.includes('<td>P99995</td>')).toBe(true);
   expect(html.includes('<h2>原始 JSON</h2>')).toBe(true);
-  expect(await page.evaluate(() => window.workerActions)).toEqual(['audit', 'lookup', 'export', 'export']);
-  const [, , jsonFile, htmlFile] = await page.evaluate(() => window.workerResponses);
+  expect(await page.evaluate(() => window.workerActions)).toEqual(['audit', 'findings', 'findings', 'lookup', 'export', 'export']);
+  const [, , , , jsonFile, htmlFile] = await page.evaluate(() => window.workerResponses);
   expect(jsonFile.fileBytes).toBeGreaterThan(1024 * 1024);
   expect(htmlFile.fileBytes).toBeGreaterThan(1024 * 1024);
   console.log(`100,000 components: initial response ${initial.bytes} bytes; downloaded JSON ${jsonFile.fileBytes} bytes and HTML ${htmlFile.fileBytes} bytes`);

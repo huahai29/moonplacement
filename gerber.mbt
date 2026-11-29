@@ -63,6 +63,7 @@ priv struct CoordinateFormat {
 
 ///|
 priv struct GerberState {
+  allow_repeated_outline_closure : Bool
   mut format : CoordinateFormat?
   mut scale : Double?
   apertures : Map[Int32, Aperture]
@@ -301,7 +302,7 @@ fn parse_aperture(
     params.push(aperture_number(value, source))
   }
   let aperture = if state.macros.get(template) is Some(body) {
-    macro_aperture(template, body, params, scale, source)
+    macro_aperture(template, body, params, scale, source, state)
   } else {
     standard_aperture(template, params, scale, source)
   }
@@ -788,8 +789,14 @@ fn process_statement(
 pub fn parse_gerber(
   text : String,
   source~ : String,
+  allow_repeated_outline_closure~ : Bool = false,
 ) -> GerberDocument raise GerberError {
-  let (document, _) = parse_gerber_layer(text, source, keep_panel_base=false)
+  let (document, _) = parse_gerber_layer(
+    text,
+    source,
+    keep_panel_base=false,
+    allow_repeated_outline_closure~,
+  )
   document
 }
 
@@ -798,8 +805,10 @@ fn parse_gerber_layer(
   text : String,
   source : String,
   keep_panel_base~ : Bool,
+  allow_repeated_outline_closure~ : Bool,
 ) -> (GerberDocument, (Int32, Int32)?) raise GerberError {
   let state : GerberState = {
+    allow_repeated_outline_closure,
     format: None,
     scale: None,
     apertures: Map([]),

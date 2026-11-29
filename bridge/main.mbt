@@ -4,15 +4,22 @@ fn read_layer(
   source : String,
   row : Int32,
   column : Int32,
+  allow_repeated_outline_closure : Bool,
 ) -> @mp.GerberDocument? raise @mp.InputError {
   if source.is_empty() {
     return None
   }
   let document = try {
     if row == 0 {
-      @mp.parse_gerber(text, source~)
+      @mp.parse_gerber(text, source~, allow_repeated_outline_closure~)
     } else {
-      @mp.parse_gerber_cell(text, source~, row~, column~)
+      @mp.parse_gerber_cell(
+        text,
+        source~,
+        row~,
+        column~,
+        allow_repeated_outline_closure~,
+      )
     }
   } catch {
     @mp.InvalidGerber(field, message) => raise @mp.InvalidInput(field, message)
@@ -46,6 +53,7 @@ priv struct BrowserAudit {
   baseline : @mp.PlacementTable
   delivery : @mp.PlacementTable
   policy : @mp.Policy
+  review : Array[Json]
   receipt_inputs : Array[@mp.ReceiptInput]?
   build_sha256 : String
 }
@@ -54,7 +62,140 @@ priv struct BrowserAudit {
 let current_audit : Ref[BrowserAudit?] = Ref(None)
 
 ///|
-fn preview_summary(report : Json, receipt_available : Bool) -> Json {
+#export_name("inspect_tables")
+pub fn inspect_tables(
+  baseline : String,
+  baseline_source : String,
+  delivery : String,
+  delivery_source : String,
+) -> String {
+  let response : Json = {
+    "inspection": @mp.inspect_placement_pair(
+      baseline,
+      delivery,
+      baseline_source~,
+      delivery_source~,
+    ),
+  } catch {
+    @mp.InvalidInput(field, message) =>
+      { "report": @mp.input_error_report(field, message) }
+  }
+  response.stringify()
+}
+
+///|
+#export_name("validate_placement_policy")
+pub fn validate_placement_policy(
+  baseline : String,
+  baseline_source : String,
+  delivery : String,
+  delivery_source : String,
+  policy : String,
+) -> String {
+  let response : Json = try {
+    @mp.validate_placement_setup(
+      baseline,
+      delivery,
+      policy,
+      baseline_source~,
+      delivery_source~,
+    )
+    { "valid": Json(true) }
+  } catch {
+    @mp.InvalidInput(field, message) =>
+      { "report": @mp.input_error_report(field, message) }
+  }
+  response.stringify()
+}
+
+///|
+fn preview_items(report : Json, key : String) -> Array[Json] {
+  if report is Object(fields) && fields.get(key) is Some(Array(items)) {
+    items
+  } else {
+    []
+  }
+}
+
+///|
+fn preview_label(value : String) -> String {
+  if value.length() > 160 {
+    value.clamped_view(end=160).to_owned() + "…"
+  } else {
+    value
+  }
+}
+
+///|
+fn finding_row(item : Json, use_ref : Bool) -> Json {
+  guard item is Object(fields) else { return Json(null) }
+  let result : Map[String, Json] = Map([])
+  for name in ["kind", "side", "message"] {
+    if fields.get(name) is Some(String(value)) {
+      result[name] = Json(preview_label(value))
+    }
+  }
+  if fields.get("evidence") is Some(Object(evidence)) {
+    result["evidence"] = evidence.get("reason").unwrap_or(evidence["status"])
+  }
+  if use_ref && fields.get("ref") is Some(String(refdes)) {
+    result["ref"] = Json(preview_label(refdes))
+    result["locatable"] = Json(refdes.length() <= 160)
+  }
+  Json::object(result)
+}
+
+///|
+#export_name("audit_findings")
+pub fn audit_findings(group : String, page : Int32) -> String {
+  guard current_audit.val is Some(audit) else { return "" }
+  let report = audit.result.report
+  let (first, second) = match group {
+    "confirmed" =>
+      (
+        preview_items(report, "differences"),
+        preview_items(report, "pad_differences"),
+      )
+    "review" => (audit.review, [])
+    "layers" =>
+      (
+        preview_items(report, "pad_layers").filter(layer => {
+          layer is { "status": String("failed"), .. }
+        }),
+        [],
+      )
+    _ => ([], [])
+  }
+  let size = 12
+  let count = first.length() + second.length()
+  let last = (count - 1).max(0) / size
+  let page = page.max(0).min(last)
+  let offset = page * size
+  let rows = []
+  for i in offset..<(offset + size).min(count) {
+    let item = if i < first.length() {
+      first[i]
+    } else {
+      second[i - first.length()]
+    }
+    rows.push(finding_row(item, group != "layers"))
+  }
+  let response : Json = {
+    "total": Json(count),
+    "page": Json(page),
+    "first": Json(offset),
+    "more": Json(page < last),
+    "items": Json(rows),
+  }
+  response.stringify()
+}
+
+///|
+fn preview_summary(
+  report : Json,
+  review_count : Int32,
+  receipt_available : Bool,
+) -> Json {
   guard report is Object(fields) else {
     abort("audit report must be an object")
   }
@@ -99,6 +240,7 @@ fn preview_summary(report : Json, receipt_available : Bool) -> Json {
     "pad_checked": fields["pad_checked"],
     "worst_pad": worst,
     "failed_layers": Json(failed),
+    "review_count": Json(review_count),
     "receipt_available": Json(receipt_available),
   }
 }
@@ -149,7 +291,13 @@ pub fn audit_files(
         cell?,
       )
     } else {
-      let top = read_layer(top_gerber, top_file, row, column)
+      let top = read_layer(
+        top_gerber,
+        top_file,
+        row,
+        column,
+        policy.allow_repeated_outline_closure,
+      )
       @mp.audit_checked(baseline, delivery, policy, top_gerber=top)
     }
     let receipt_inputs = if fingerprint_json.is_empty() {
@@ -163,16 +311,24 @@ pub fn audit_files(
         None
       }
     }
+    let review = preview_items(result.report, "pad_evidence").filter(item => {
+      !(item is { "evidence": { "status": String("by_reference"), .. }, .. })
+    })
     current_audit.val = Some({
       result,
       baseline,
       delivery,
       policy,
+      review,
       receipt_inputs,
       build_sha256,
     })
     {
-      "summary": preview_summary(result.report, receipt_inputs is Some(_)),
+      "summary": preview_summary(
+        result.report,
+        review.length(),
+        receipt_inputs is Some(_),
+      ),
       "html": Json(@mp.render_html_preview(result.report, baseline)),
     }
   } catch {
@@ -198,10 +354,19 @@ pub fn find_audit_reference(reference : String) -> String {
   } else {
     None
   }
+  let clearance = match found {
+    { "copper": { "clearance": evidence, .. }, .. } => Some(evidence)
+    _ => None
+  }
   let response : Json = {
     "reference": found,
     "html": Json(
-      @mp.render_html_preview(audit.result.report, audit.baseline, focus?),
+      @mp.render_html_preview(
+        audit.result.report,
+        audit.baseline,
+        focus?,
+        clearance?,
+      ),
     ),
   }
   response.stringify()

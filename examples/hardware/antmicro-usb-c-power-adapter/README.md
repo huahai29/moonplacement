@@ -11,3 +11,5 @@
 [SHA-256](SHA256SUMS)固定上述四份文件的原始字节。嘉立创文件保留 UTF-8 BOM 和导出换行。[导入配置](import-policy.json)直接处理两份原始坐标表，其中的应贴清单取自固定的 KiCad SMD 导出。漏件和偏移副本由验收脚本产生。[KiCad 导出记录](https://github.com/huahai29/moonplacement/actions/runs/45578388968) · [复现实测](../../../docs/cross-eda.md)
 
 [J1 设计焊盘](j1-design-pads.json)记录原始 `.kicad_pcb` 中用于独立计算铜箔质心的形状、尺寸和中心。导入配置以此校正 J1 的封装原点。[推导与验收](../../../docs/cross-eda.md#用原始底铜核对-j1-与-c17)
+
+[Q1、U2 设计焊盘](q1-u2-design-pads.json)节录同一上游提交的顶面封装几何。矩形条目依次是引脚、局部 X/Y、宽和高，单位为毫米。实板回归用这些数据独立推导原点偏移。[顶铜推导与验收](../../../docs/cross-eda.md#用原始顶铜核对-q1-与-u2)

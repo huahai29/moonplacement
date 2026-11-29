@@ -27,8 +27,21 @@
         <form id="audit-form">
           <label class="file-field">设计坐标表<input id="baseline" type="file" accept=".csv,text/csv" required></label>
           <label class="file-field">送厂坐标表<input id="delivery" type="file" accept=".csv,text/csv" required></label>
-          <label class="file-field">配置 JSON<input id="policy" type="file" accept=".json,application/json" required></label>
+          <label class="file-field">配置 JSON<input id="policy" type="file" accept=".json,application/json"></label>
           <a class="template" href="./samples/policy.json" download>下载配置模板</a>
+          <div>
+            <button id="inspect-inputs" type="button" class="secondary">预览两张坐标表</button>
+            <p id="inspection-message" aria-live="polite" hidden></p>
+          </div>
+          <fieldset id="policy-builder" hidden>
+            <legend>生成核对配置</legend>
+            <p id="inspection-summary"></p>
+            <p>请按导出设置确认单位和底面 X 方向，并选择至少 3 个位置分散、可确认的共同位号。</p>
+            <div id="table-conventions" class="convention-fields"></div>
+            <label class="file-field">对齐基准位号<input id="policy-anchors" type="text" placeholder="例如 R1, C1, U3"></label>
+            <label class="panel-toggle"><input id="policy-outline-compat" type="checkbox"> 兼容光圈宏多写一次的闭合点</label>
+            <button id="save-policy" type="button">应用并下载配置</button>
+          </fieldset>
           <fieldset>
             <legend>Gerber 铜层 <span>选填</span></legend>
             <label class="file-field">顶层 Gerber<input id="top" type="file"></label>
@@ -65,6 +78,17 @@
             <div><dt>铜层差异</dt><dd id="pad-count"></dd></div>
             <div><dt>按位号核验</dt><dd id="checked-count"></dd></div>
           </dl>
+          <section id="finding-list" class="finding-list" aria-labelledby="findings-title" hidden>
+            <h3 id="findings-title">问题清单</h3>
+            <label for="finding-group">问题类别</label>
+            <select id="finding-group"></select>
+            <ul id="finding-items"></ul>
+            <div class="actions">
+              <span id="finding-count" aria-live="polite"></span>
+              <button id="finding-prev" type="button">上一页</button>
+              <button id="finding-next" type="button">下一页</button>
+            </div>
+          </section>
           <form id="reference-form" class="reference-form" hidden>
             <label for="reference-input">按位号查询</label>
             <div>

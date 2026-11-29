@@ -90,12 +90,20 @@ fn parse_layer_slot(
   side : Side,
   cell : (Int32, Int32)?,
   reference~ : GerberDocument? = None,
+  allow_repeated_outline_closure~ : Bool,
 ) -> Result[GerberDocument, LayerIssue] {
   let document = try {
     match cell {
       Some((row, column)) =>
-        parse_gerber_cell(input, row~, column~, source~, reference?)
-      None => parse_gerber(input, source~)
+        parse_gerber_cell(
+          input,
+          row~,
+          column~,
+          source~,
+          reference?,
+          allow_repeated_outline_closure~,
+        )
+      None => parse_gerber(input, source~, allow_repeated_outline_closure~)
     }
   } catch {
     InvalidGerber(field, message) =>
