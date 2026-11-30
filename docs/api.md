@@ -1,5 +1,7 @@
 # 公共 API
 
+Mooncakes 上的 `huahai29/moonplacement@0.3.0` 最低支持 `moonc 1.0.0-rc1`，验证构建为 `1.0.0-rc1+3c0520448`。0.10.20 的核心库缺少此版本用于 X2 属性的不可变映射 API。[工具链说明](releasing.md#工具链)
+
 在自己的 MoonBit 项目目录中运行 `moon add huahai29/moonplacement@0.3.0`，在可执行包的 `moon.pkg` 中导入：
 
 ```moonbit

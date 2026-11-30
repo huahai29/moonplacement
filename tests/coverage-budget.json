@@ -1,10 +1,20 @@
 {
-  "Total": 80,
+  "Total": 85,
   "audit.mbt": 90,
   "report.mbt": 75,
   "alignment.mbt": 85,
   "padcheck.mbt": 83,
   "pad_origin.mbt": 97,
   "gerber_panel.mbt": 88,
-  "clearance_index.mbt": 100
+  "clearance_index.mbt": 100,
+  "gerber_aperture.mbt": 87,
+  "gerber_arc.mbt": 100,
+  "gerber_expression.mbt": 98,
+  "gerber_macro_geometry.mbt": 94,
+  "gerber_region.mbt": 98,
+  "gerber_rounding.mbt": 92,
+  "placement.mbt": 95,
+  "placement_preview.mbt": 95,
+  "policy.mbt": 74,
+  "transform.mbt": 84
 }

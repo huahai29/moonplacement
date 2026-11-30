@@ -23,7 +23,7 @@ PCB 送厂前，用 MoonPlacement 对照设计坐标表和送厂坐标表，找�
 
 ## 安装并运行
 
-安装 [MoonBit](https://www.moonbitlang.com/download/) 和 Node.js 22.3 或更新版本。当前源码使用 `moonc v1.0.0-rc1+3c0520448` 验证，可运行 `moon version --all` 查看本机版本。不用安装 npm 依赖。
+MoonPlacement 0.3.0 起最低支持 `moonc 1.0.0-rc1`。源码与 CI 使用 `moonc 1.0.0-rc1+3c0520448` 验证，可运行 `moon version --all` 查看本机版本。命令行还需要 Node.js 22.3 或更新版本。[安装 MoonBit](https://www.moonbitlang.com/download/) · [工具链选择](docs/releasing.md#工具链)
 
 ```sh
 git clone https://github.com/huahai29/moonplacement.git
@@ -76,7 +76,7 @@ KiCad 与嘉立创 EDA 混用时，可在同一份配置里选择封装原点或
 
 CI 在 Windows 和 Linux 上用 Node.js 22 和 24 验证 CLI。两平台在 Node.js 22 下还会逐项比对报告，含中文路径下生成 HTML 的案例。[一致性检查](docs/platform-validation.md)
 
-解析、配准和判定由 MoonBit 实现。Gerber 2024.05 是兼容目标，当前覆盖以验收表为准。KiCad 和 PyGerber 只用于验证样例。
+解析、配准和判定由 MoonBit 实现。Gerber 2024.05 是兼容目标，当前覆盖以验收表为准。KiCad 和 PyGerber 只用于验证样例。[语言构成](docs/languages.md) · [设计范围](docs/architecture.md#设计范围)
 
 | 读源码 | 入口 |
 | --- | --- |

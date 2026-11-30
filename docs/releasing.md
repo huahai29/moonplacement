@@ -2,6 +2,10 @@
 
 GitHub 标签、GitHub Release 和 Mooncakes 模块使用同一版本号。在线工作台随通过 CI 的 `main` 部署，可能先于 Mooncakes 发布新功能。
 
+## 工具链
+
+0.3.0 起支持 MoonBit 1.0 工具链。工作台用 RC 的 `foreign_library` 和导出注解构建 ESM，库用不可变映射保存 Gerber X2 属性。固定 `1.0.0-rc1+3c0520448` 可以让本地、CI 和打包使用同一套编译器与核心库。官方计划在 2027 年 2 月 18 日发布 1.0 正式版，实际日期以官方公告为准。正式版发布后，先用它跑 Windows/Linux CI、归档消费测试和工作台回归，通过后更新 `.moonbit-version` 与 README 的验证版本。[MoonBit 1.0 RC 公告](https://www.moonbitlang.com/blog/moonbit-1-0-rc)
+
 ## 准备版本
 
 1. 更新 [`moon.mod`](../moon.mod) 的 `version` 和 [`receipt.mbt`](../receipt.mbt) 中的 `producer.package_version`。CLI 测试会检查两处版本一致。更新 README 和公共 API 文档的安装命令，将 `CHANGELOG.md` 的本次改动归入新版本。

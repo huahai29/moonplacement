@@ -22,7 +22,7 @@ jobs:
           node-version: '22'
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: 安装固定 MoonBit 工具链
         run: |
           version="$(tr -d '\r\n' < .moonbit-version)"

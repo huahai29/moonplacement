@@ -10,7 +10,7 @@
 moon add huahai29/moonplacement@0.3.0
 ```
 
-项目验证工具链为 `moonc v1.0.0-rc1+3c0520448`。在发行源码根目录运行 `node tests/release-consumer.mjs`，从 Mooncakes 安装固定版本并复跑库示例。JS 实板案例使用 KiCad、嘉立创原始坐标表和底铜，核验 44 个底面位号。同时改动两张表的 C17 横坐标 0.30 mm 后，两表比较仍一致，铜层报告应指出 C17 偏离 0.30 mm。
+最低支持 `moonc 1.0.0-rc1`，验证构建为 `1.0.0-rc1+3c0520448`。在发行源码根目录运行 `node tests/release-consumer.mjs`，从 Mooncakes 安装固定版本并复跑库示例。JS 实板案例使用 KiCad、嘉立创原始坐标表和底铜，核验 44 个底面位号。同时改动两张表的 C17 横坐标 0.30 mm 后，两表比较仍一致，铜层报告应指出 C17 偏离 0.30 mm。
 
 ## 升级配置
 
