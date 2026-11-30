@@ -70,6 +70,16 @@ CLI 和网页同时收到两份有效 UTF-8 的铜层原文时，每层独立记
 
 库的 `audit_gerber_pair` 使用双层报告。使用已解析文档的 `audit_checked` 遇到明确板面冲突会抛出输入错误，`audit` 会给出 `invalid_gerber_layer` 并跳过铜层核验。
 
+### 单独核对底铜
+
+从 GitHub `main` 构建的命令行可用 `--bottom-only` 核对一份底层 Gerber。该选项可以与 `--panel-cell`、`--html` 和 `--receipt` 一起使用。核验凭据将这份文件记为 `bottom_gerber`。
+
+```sh
+node _build/js/debug/build/cmd/main/main.js examples/baseline.csv examples/delivery-ok.csv examples/policy.json examples/gerber/bottom-copper-matching.gbr --bottom-only
+```
+
+该示例核验 3 个底面位号并返回 `pass`，`pad_sides` 为 `["bottom"]`。
+
 - 坐标支持 `FS` 声明的绝对坐标及前零、尾零省略。`MO` 必须声明毫米或英寸，省略的 X/Y 轴沿用当前位置，单独的 `D03` 在当前位置放置焊盘。增量坐标、两轴位宽不一致和无效坐标会使该层失败。见 [Gerber 格式规范](https://www.ucamco.com/en/gerber)。
 - 标准 `C`/`R`/`O`/`P` 支持同心圆孔。光圈宏支持单圆、中心线矩形、向量线、多边形轮廓、正多边形、热焊盘以及 KiCad 圆角矩形组合。部分实心外形可开多个互不接触的圆孔。孔内区域不提供铜证据，也不清除孔下已有的铜。焊盘归属优先用 X2 `TO.P` 的位号，其次用 `TO.C`。`TD` 支持按属性名清除。其他命令与范围见 [Gerber 2024.05 验收](gerber-acceptance.md)。
 - 有位号归属时，计算该器件暗色闪光焊盘的面积加权中心，与送厂坐标推算出的期望质心比较。距离超过 `pad_tolerance_mm` 记为 `pad_offset`。

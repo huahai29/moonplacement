@@ -288,6 +288,10 @@ def main():
         assert close(j1["distance_mm"], 0.30 if target == "J1" else 0.0)
         if target:
             assert close(report["pad_differences"][0]["distance_mm"], float(OFFSET))
+        from_cli = run("cli-" + name, CLI,
+                       [baseline, delivery, corrected, BOTTOM, "--bottom-only"],
+                       exit_code=1 if target else 0)
+        assert from_cli == report
         corrected_runs[name] = {"status": report["status"], "j1": j1,
                                 "pad_differences": report["pad_differences"]}
 

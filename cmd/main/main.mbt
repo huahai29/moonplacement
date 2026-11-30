@@ -153,7 +153,7 @@ fn load_file(
 
 ///|
 fn usage() -> String {
-  "用法：moon run cmd/main --target js -- <基准.csv> <送厂.csv> <配置.json> [顶层.gbr] [底层.gbr] [--panel-cell 行,列] [--html 报告.html] [--receipt 凭据.json]\n       moon run cmd/main --target js -- --report-schema"
+  "用法：moon run cmd/main --target js -- <基准.csv> <送厂.csv> <配置.json> [顶层.gbr] [底层.gbr] [--panel-cell 行,列] [--html 报告.html] [--receipt 凭据.json]\n       仅核对底铜时提供一份 Gerber 并添加 --bottom-only\n       moon run cmd/main --target js -- --report-schema"
 }
 
 ///|
@@ -162,6 +162,7 @@ priv struct CliArgs {
   html : String?
   receipt : String?
   cell : (Int32, Int32)?
+  bottom_only : Bool
 }
 
 ///|
@@ -192,6 +193,7 @@ fn parse_args() -> CliArgs raise @placement.InputError {
   let mut html : String? = None
   let mut receipt : String? = None
   let mut cell = None
+  let mut bottom_only = false
   let mut index = 0
   while index < arg_count() {
     let value = arg(index)
@@ -231,12 +233,20 @@ fn parse_args() -> CliArgs raise @placement.InputError {
       }
       cell = Some((cell_index(row), cell_index(column)))
       index += 2
+    } else if value == "--bottom-only" {
+      if bottom_only {
+        raise @placement.InvalidInput(
+          "bottom_only", "--bottom-only 只能使用一次",
+        )
+      }
+      bottom_only = true
+      index += 1
     } else {
       positional.push(value)
       index += 1
     }
   }
-  { positional, html, receipt, cell, }
+  { positional, html, receipt, cell, bottom_only, }
 }
 
 ///|
@@ -287,6 +297,11 @@ fn run() -> Int32 raise @placement.InputError {
   }
   let args = parse_args()
   let positional = args.positional
+  if args.bottom_only && positional.length() != 4 {
+    raise @placement.InvalidInput(
+      "bottom_only", "--bottom-only 需要两张坐标表、一份配置和一份底层 Gerber",
+    )
+  }
   if positional.length() != 3 &&
     positional.length() != 4 &&
     positional.length() != 5 {
@@ -352,12 +367,16 @@ fn run() -> Int32 raise @placement.InputError {
       cell?=args.cell,
     )
   } else {
-    let top = if positional.length() == 4 {
+    let layer = if positional.length() == 4 {
       Some(
         load_layer(
           positional[3],
           args.cell,
-          "top_gerber",
+          if args.bottom_only {
+            "bottom_gerber"
+          } else {
+            "top_gerber"
+          },
           fingerprints,
           policy.allow_repeated_outline_closure,
         ),
@@ -365,7 +384,13 @@ fn run() -> Int32 raise @placement.InputError {
     } else {
       None
     }
-    @placement.audit_checked(baseline, delivery, policy, top_gerber=top)
+    @placement.audit_checked(
+      baseline,
+      delivery,
+      policy,
+      top_gerber=if args.bottom_only { None } else { layer },
+      bottom_gerber=if args.bottom_only { layer } else { None },
+    )
   }
   if args.receipt is Some(path) && fingerprints is Some(inputs) {
     let build_sha256 = cli_sha256()

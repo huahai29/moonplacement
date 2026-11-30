@@ -14,6 +14,8 @@ KiCad 导出 97 个贴装位号，顶面 53 个、底面 44 个。嘉立创导�
 
 测试通过 MoonBit 公共库传入原始底铜。44 个底面位号都有可归属的焊盘证据。J1 的封装原点离铜层质心 **2.2663 mm**。测试从固定版 KiCad PCB 中的 J1 提取 16 个圆角矩形焊盘和 4 个椭圆形安装焊盘，按每个焊盘的图形面积加权。计算保留重合的闪光焊盘，安装槽钻孔属于独立制造文件。将 KiCad PCB 中向下的 Y 换成 Gerber 中向上的 Y，得到从封装原点到质心的向量 `(-0.000715659072, -2.266301343011) mm`。[原始设计中的 J1](https://github.com/antmicro/usb-c-power-adapter/blob/4d3e9e289a294f7953bf48dde6c96af8327a0611/usb-c-power-adapter.kicad_pcb#L271195) · [计算输入](../examples/hardware/antmicro-usb-c-power-adapter/j1-design-pads.json)
 
+GitHub `main` 的 CLI 也可用 `--bottom-only` 复现底铜结果。CI 逐项对照 CLI 和公开库的报告，并核验正常输入的退出码 0 与偏移案例的退出码 1。[底铜命令用法](audit.md#单独核对底铜)
+
 | 输入 | 两表对比 | 底铜核验（容差 0.10 mm） |
 | --- | --- | --- |
 | 原始两表，关闭 J1 校正 | 通过 | J1 距离 2.2663 mm |

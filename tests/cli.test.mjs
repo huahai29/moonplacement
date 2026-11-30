@@ -547,6 +547,50 @@ test('rejects declared bottom, inner and non-copper layers in the top input', t 
   assert.match(legacy.pad_warnings[0].message, /缺少 \.FileFunction/);
 });
 
+test('bottom-only input supports receipts, deviations and direct panel selection', t => {
+  const work = mkdtempSync(join(tmpdir(), 'moonplacement-bottom-only-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const original = join(gerberExamples, 'bottom-copper-matching.gbr');
+  const inputs = [baseline, delivery, policy];
+  const receipt = join(work, 'receipt.json');
+  const report = run([...inputs, original, '--bottom-only', '--receipt', receipt], 0);
+  assert.deepEqual(report.pad_sides, ['bottom']);
+  assert.equal(report.pad_status, 'complete');
+  assert.equal(report.pad_checked, 3);
+  const saved = JSON.parse(readFileSync(receipt, 'utf8'));
+  assert.deepEqual(saved.report, report);
+  assert.deepEqual(saved.inputs.map(({ role }) => role), ['policy', 'baseline', 'delivery', 'bottom_gerber']);
+  assert.equal(saved.inputs.at(-1).sha256, createHash('sha256').update(readFileSync(original)).digest('hex'));
+
+  const modified = join(work, 'shifted.gbr');
+  const copper = readFileSync(original, 'utf8');
+  writeFileSync(modified, copper.replace('X25000000', 'X25300000'));
+  const shifted = run([...inputs, '--bottom-only', modified], 1);
+  assert.deepEqual(shifted.pad_differences.map(item => item.ref), ['C7']);
+  assert.ok(Math.abs(shifted.pad_differences[0].distance_mm - 0.30) < 0.0001);
+
+  const panel = join(work, 'panel.gbr');
+  writeFileSync(panel, copper.replace('D10*', '%SRX2Y2I50J50*%D10*').replace('M02*', '%SR*%M02*'));
+  const selected = run([...inputs, panel, '--bottom-only', '--panel-cell', '2,2'], 0);
+  assert.equal(selected.pad_checked, 3);
+  assert.deepEqual(selected.panel_cells.map(({ side, row, column }) => [side, row, column]), [['bottom', 2, 2]]);
+});
+
+test('bottom-only requires exactly one layer and enforces its FileFunction', t => {
+  const work = mkdtempSync(join(tmpdir(), 'moonplacement-bottom-role-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const inputs = [baseline, delivery, policy];
+  const bottom = join(gerberExamples, 'bottom-copper-matching.gbr');
+  for (const extra of [[], [bottom, bottom], [bottom, '--bottom-only']]) {
+    assert.equal(run([...inputs, '--bottom-only', ...extra], 64).field, 'bottom_only');
+  }
+  const top = join(work, 'declared-top.gbr');
+  writeFileSync(top, readFileSync(bottom, 'utf8').replace('Copper,L2,Bot', 'Copper,L1,Top'));
+  const report = run([...inputs, top, '--bottom-only'], 64);
+  assert.equal(report.field, top);
+  assert.match(report.message, /\.FileFunction 与底层铜输入不符/);
+});
+
 test('a failed top layer retains bottom evidence, HTML and both input fingerprints', t => {
   const work = mkdtempSync(join(tmpdir(), 'moonplacement-partial-copper-'));
   t.after(() => rmSync(work, { recursive: true, force: true }));
