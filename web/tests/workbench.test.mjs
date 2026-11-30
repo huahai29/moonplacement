@@ -364,6 +364,36 @@ test('100,000 components keep the initial worker response small and export all f
   console.log(`100,000 components: initial response ${initial.bytes} bytes; downloaded JSON ${jsonFile.fileBytes} bytes and HTML ${htmlFile.fileBytes} bytes`);
 });
 
+test('large disjoint reference sets complete within the workbench audit deadline', async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.goto('/');
+  const anchors = ['Ref,PosX,PosY,Rot,Side', 'R1,0,0,0,top', 'C1,100,0,0,top', 'R2,0,100,0,top'];
+  const count = 20_000;
+  for (const [id, prefix, offset] of [['baseline', 'B', 0], ['delivery', 'X', 0.6]]) {
+    const input = [...anchors];
+    for (let i = 0; i < count; i++) {
+      // Include a dense cluster outside the matching radius along both axes.
+      const x = i < count / 2 ? 2000 + offset / 4 : 1000 + (i % 200) * 2 + offset;
+      const y = i < count / 2 ? 2000 + offset / 4 : 1000 + Math.floor(i / 200) * 2;
+      input.push(`${prefix}${String(i).padStart(5, '0')},${x},${y},0,top`);
+    }
+    await page.locator(`#${id}`).setInputFiles({
+      name: `${id}.csv`, mimeType: 'text/csv', buffer: Buffer.from(input.join('\n')),
+    });
+  }
+  const policy = JSON.parse(await readFile(example('policy.json'), 'utf8'));
+  policy.delivery = policy.baseline;
+  policy.anchors = ['R1', 'C1', 'R2'];
+  await page.locator('#policy').setInputFiles({
+    name: 'policy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(policy)),
+  });
+  await page.locator('#run').click();
+  await expect(page.getByRole('status')).toHaveText('发现差异', { timeout: 32_000 });
+  await expect(page.locator('#table-count')).toHaveText(String(2 * count));
+  await expect(await lookup(page, 'B00000')).toContainText('送厂表漏件');
+  await expect(await lookup(page, 'X00000')).toContainText('送厂表多件');
+});
+
 test('mobile panel selection shows the Gerber error and clears a stale result', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
