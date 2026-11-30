@@ -47,7 +47,7 @@ button:disabled { opacity: .6; cursor: wait; }
 #result-state[data-kind="pass"] { background: #e2f3ed; border-color: #187154; }
 #result-state[data-kind="different"], #result-state[data-kind="input_error"] { background: #fceae6; border-color: #a53d2d; }
 #result-state[data-kind="indeterminate"] { background: #fff2d1; border-color: #815e10; }
-#result-detail, #export-notice, #preview-notice { margin: 10px 0 0; color: #384e59; }
+#result-detail, #result-scope, #export-notice, #preview-notice { margin: 10px 0 0; color: #384e59; }
 .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
 .metrics div { padding: .55rem .75rem; background: #f3f7f8; border: 1px solid #d8e2e6; border-radius: 6px; }
 .metrics dt { font-size: .875rem; color: #435a66; }

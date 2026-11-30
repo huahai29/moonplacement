@@ -4,6 +4,7 @@ const run = byId('run');
 const demo = byId('demo');
 const state = byId('result-state');
 const detail = byId('result-detail');
+const scope = byId('result-scope');
 const metrics = byId('metrics');
 const downloads = byId('downloads');
 const frame = byId('report-frame');
@@ -154,6 +155,7 @@ function resetResult() {
   closeAudit();
   findingList.hidden = true;
   findingPage = undefined;
+  scope.hidden = true;
   frame.hidden = metrics.hidden = downloads.hidden = previewNotice.hidden = exportNotice.hidden = true;
   referenceForm.hidden = referenceResult.hidden = true;
   referenceForm.reset();
@@ -181,6 +183,14 @@ function show({ report, summary, html, preview_notice }) {
     : (failedLayers.length ? '' : reasons[summary.reason]);
   setState(summary.status, resultLabels[summary.status],
     [finding, ...failedLayers].filter(Boolean).join(' · '));
+  const layers = summary.pad_sides.map(side => side === 'top' ? '顶铜' : '底铜');
+  const parts = ['坐标表', ...layers];
+  const copperStatus = {
+    incomplete: '。铜层核验部分完成',
+    skipped: '。铜层等待配准或复查',
+  }[summary.pad_status] ?? '';
+  scope.textContent = `本次核对范围：${parts.join('、')}${copperStatus}。`;
+  scope.hidden = false;
   byId('table-count').textContent = String(summary.table_count);
   byId('pad-count').textContent = String(summary.pad_count);
   byId('checked-count').textContent = String(summary.pad_checked);

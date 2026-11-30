@@ -24,6 +24,7 @@ test('D1 sample downloads both report formats and a receipt for the same audit',
   await page.getByRole('button', { name: '运行 D1 示例' }).click();
   await expect(page.getByRole('status')).toHaveText('发现差异');
   await expect(page.locator('#result-detail')).toHaveText('D1 铜层偏差 0.30 mm');
+  await expect(page.locator('#result-scope')).toHaveText('本次核对范围：坐标表、顶铜。');
   const preview = page.frameLocator('#report-frame');
   await expect(preview.getByText('顶面拼板单元：第 2 行，第 2 列。')).toBeVisible();
   await expect(preview.getByRole('cell', { name: 'D1', exact: true })).toBeVisible();
@@ -115,6 +116,25 @@ test('preview requires an explicit coordinate basis and generates a usable polic
   await expect(page.getByRole('status')).toHaveText('核对通过');
 });
 
+test('the configuration wizard rejects collinear anchors before offering a download', async ({ page }) => {
+  await page.goto('/');
+  const csv = 'Ref,PosX,PosY,Rot,Side\nR1,0,0,0,top\nR2,10,0,0,top\nR3,20,0,0,top\nD1,0,10,0,top\n';
+  for (const role of ['baseline', 'delivery']) {
+    await page.locator(`#${role}`).setInputFiles({
+      name: `${role}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv),
+    });
+  }
+  await page.getByRole('button', { name: '预览两张坐标表' }).click();
+  await page.locator('#baseline-unit').selectOption('mm');
+  await page.locator('#delivery-unit').selectOption('mm');
+  await page.locator('#policy-anchors').fill('R1,R2,R3');
+  await page.getByRole('button', { name: '应用并下载配置' }).click();
+  await expect(page.locator('#inspection-message')).toContainText('基准位号共线');
+  await page.locator('#policy-anchors').fill('R1,R2,D1');
+  const policy = JSON.parse(await download(page, '应用并下载配置', 'moonplacement-policy.json'));
+  expect(policy.anchors).toEqual(['R1', 'R2', 'D1']);
+});
+
 test('local files stay in the browser and invalid UTF-8 is reported', async ({ page }) => {
   const requests = [];
   page.on('request', request => requests.push(request));
@@ -124,6 +144,7 @@ test('local files stay in the browser and invalid UTF-8 is reported', async ({ p
   await page.locator('#policy').setInputFiles(example('policy.json'));
   await page.getByRole('button', { name: '开始核对' }).click();
   await expect(page.getByRole('status')).toHaveText('核对通过');
+  await expect(page.locator('#result-scope')).toHaveText('本次核对范围：坐标表。');
   expect(requests.every(request => request.method() === 'GET' &&
     (!request.url().startsWith('http') || request.url().startsWith('http://127.0.0.1:')) &&
     !request.url().includes('/samples/'))).toBe(true);
@@ -134,8 +155,25 @@ test('local files stay in the browser and invalid UTF-8 is reported', async ({ p
   await page.getByRole('button', { name: '开始核对' }).click();
   await expect(page.getByRole('status')).toHaveText('无法完成核对');
   await expect(page.locator('#result-detail')).toHaveText('坏文件.csv 不是有效的 UTF-8 文件。');
+  await expect(page.locator('#result-scope')).toBeHidden();
   await expect(page.getByRole('button', { name: '下载 JSON' })).toBeHidden();
   await expect(page.getByRole('button', { name: '下载核验凭据' })).toBeHidden();
+});
+
+test('bottom copper alone preserves layer scope, check counts and input fingerprints', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#baseline').setInputFiles(example('baseline.csv'));
+  await page.locator('#delivery').setInputFiles(example('delivery-ok.csv'));
+  await page.locator('#policy').setInputFiles(example('policy.json'));
+  await page.locator('#bottom').setInputFiles(example('gerber/bottom-copper-matching.gbr'));
+  await page.getByRole('button', { name: '开始核对' }).click();
+  await expect(page.getByRole('status')).toHaveText('核对通过');
+  await expect(page.locator('#result-scope')).toHaveText('本次核对范围：坐标表、底铜。');
+  await expect(page.locator('#checked-count')).toHaveText('3');
+  const receipt = JSON.parse(await download(page, '下载核验凭据', 'moonplacement-receipt.json'));
+  expect(receipt.report.pad_sides).toEqual(['bottom']);
+  expect(receipt.report.pad_status).toBe('complete');
+  expect(receipt.inputs.map(({ role }) => role)).toEqual(['policy', 'baseline', 'delivery', 'bottom_gerber']);
 });
 
 test('duplicate policy fields keep the workbench from showing an audit verdict', async ({ page }) => {
@@ -215,6 +253,7 @@ test('the workbench reports a failed top layer alongside independently verified 
   const preview = page.frameLocator('#report-frame');
   await expect(preview.getByText(/顶铜核验失败.*MO 单位/)).toBeVisible();
   await expect(preview.getByText('底铜已核验全部位号（3 / 3）')).toBeVisible();
+  await expect(page.locator('#result-scope')).toHaveText('本次核对范围：坐标表、顶铜、底铜。铜层核验部分完成。');
   await expect(page.locator('#finding-group')).toHaveValue('layers');
   await expect(page.locator('#finding-items')).toContainText(/顶面.*MO 单位/);
 

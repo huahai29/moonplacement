@@ -87,3 +87,39 @@ test "generated configuration validates units and requires anchors on matching s
   let result = Ok(read_policy(malformed)) catch { error => Err(error) }
   guard! result is Err(InvalidInput("allow_repeated_outline_closure", _))
 }
+
+///|
+test "configuration preview rejects the same collinear design anchors as the audit" {
+  let policy =
+    #|{"baseline":{"unit":"mm","bottom_x":"direct","angle_sign":1,"top_angle_offset_deg":0,"bottom_angle_offset_deg":0},"delivery":{"unit":"mm","bottom_x":"direct","angle_sign":1,"top_angle_offset_deg":0,"bottom_angle_offset_deg":0},"anchors":["R1","R2","R3"],"rotation":"0","position_tolerance_mm":0.05,"angle_tolerance_deg":1,"anchor_tolerance_mm":0.02}
+  let table = "Ref,PosX,PosY,Rot,Side\nR1,0,0,0,top\nR2,10,0,0,top\nR3,20,0,0,top\nD1,0,10,0,top\n"
+  let (baseline, delivery) = read_placement_pair(
+    table,
+    table,
+    read_policy(policy),
+    baseline_source="design",
+    delivery_source="factory",
+  )
+  let result = audit(baseline, delivery, read_policy(policy))
+  assert_eq(json_string(result.report, "reason"), "degenerate_baseline_anchors")
+  let setup = Ok(
+    validate_placement_setup(
+      table,
+      table,
+      policy,
+      baseline_source="design",
+      delivery_source="factory",
+    ),
+  ) catch {
+    error => Err(error)
+  }
+  guard! setup is Err(InvalidInput("anchors", message))
+  assert_true(message.contains("共线"))
+  validate_placement_setup(
+    table,
+    table,
+    policy.replace(old="\"R3\"", new="\"D1\""),
+    baseline_source="design",
+    delivery_source="factory",
+  )
+}

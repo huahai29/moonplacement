@@ -238,6 +238,8 @@ fn preview_summary(
     "table_count": Json(table_items.length()),
     "pad_count": Json(pad_items.length()),
     "pad_checked": fields["pad_checked"],
+    "pad_status": fields["pad_status"],
+    "pad_sides": fields["pad_sides"],
     "worst_pad": worst,
     "failed_layers": Json(failed),
     "review_count": Json(review_count),
@@ -265,8 +267,12 @@ pub fn audit_files(
 ) -> String {
   current_audit.val = None
   let response : Json = try {
-    if top_file.is_empty() && (!bottom_file.is_empty() || row != 0) {
-      raise @mp.InvalidInput("top", "请选择顶层 Gerber 铜层")
+    let has_top = !top_file.is_empty()
+    let has_bottom = !bottom_file.is_empty()
+    if !has_top && !has_bottom && row != 0 {
+      raise @mp.InvalidInput(
+        "panel_cell", "按拼板单元核对时，请选择至少一份 Gerber 铜层",
+      )
     }
     let policy = @mp.read_policy(policy_json)
     let (baseline, delivery) = @mp.read_placement_pair(
@@ -276,9 +282,7 @@ pub fn audit_files(
       baseline_source=baseline_file,
       delivery_source=delivery_file,
     )
-    let has_top = !top_file.is_empty()
-    let has_bottom = !bottom_file.is_empty()
-    let result = if has_bottom {
+    let result = if has_top && has_bottom {
       let cell = if row == 0 { None } else { Some((row, column)) }
       @mp.audit_gerber_pair(
         baseline,
@@ -298,13 +302,28 @@ pub fn audit_files(
         column,
         policy.allow_repeated_outline_closure,
       )
-      @mp.audit_checked(baseline, delivery, policy, top_gerber=top)
+      let bottom = read_layer(
+        bottom_gerber,
+        bottom_file,
+        row,
+        column,
+        policy.allow_repeated_outline_closure,
+      )
+      @mp.audit_checked(
+        baseline,
+        delivery,
+        policy,
+        top_gerber=top,
+        bottom_gerber=bottom,
+      )
     }
     let receipt_inputs = if fingerprint_json.is_empty() {
       None
     } else {
       let inputs = decode_fingerprints(fingerprint_json)
-      let expected = if has_bottom { 5 } else if has_top { 4 } else { 3 }
+      let expected = 3 +
+        (if has_top { 1 } else { 0 }) +
+        (if has_bottom { 1 } else { 0 })
       if inputs.length() == expected {
         Some(inputs)
       } else {

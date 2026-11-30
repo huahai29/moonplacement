@@ -124,6 +124,7 @@ pub fn validate_placement_setup(
     baseline_source~,
     delivery_source~,
   )
+  let pairs : Array[AnchorPair] = []
   for reference in policy.anchors {
     guard baseline.rows.get(reference) is Some(design) &&
       delivery.rows.get(reference) is Some(factory) &&
@@ -133,5 +134,11 @@ pub fn validate_placement_setup(
         "基准位号 \{reference} 必须出现在两张表并且板面一致",
       )
     }
+    pairs.push({ baseline: design, delivery: factory, })
+  }
+  if !baseline_anchor_geometry(pairs, policy).1 {
+    raise InvalidInput(
+      "anchors", "设计表中的基准位号共线或过于集中。请选择分布在不同区域的基准器件。",
+    )
   }
 }

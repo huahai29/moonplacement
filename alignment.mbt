@@ -199,20 +199,28 @@ priv struct FrameSearch {
 }
 
 ///|
-fn candidate_frames(
+fn baseline_anchor_geometry(
   pairs : Array[AnchorPair],
   policy : Policy,
-  has_bottom : Bool,
-) -> FrameSearch {
-  let baseline = pairs.map(pair => {
+) -> (Array[Point], Bool) {
+  let points = pairs.map(pair => {
     position(
       pair.baseline,
       policy.baseline.units,
       policy.baseline.bottom_x is Negated,
     )
   })
+  (points, has_area(points, 2.0 * policy.anchor_mm))
+}
+
+///|
+fn candidate_frames(
+  pairs : Array[AnchorPair],
+  policy : Policy,
+  has_bottom : Bool,
+) -> FrameSearch {
+  let (baseline, baseline_has_area) = baseline_anchor_geometry(pairs, policy)
   let min_span = 2.0 * policy.anchor_mm
-  let baseline_has_area = has_area(baseline, min_span)
   let accepted : Array[Frame] = []
   let rejected : Array[Json] = []
   if !baseline_has_area {
