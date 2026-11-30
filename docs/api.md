@@ -48,6 +48,6 @@ pkgtype(kind: "executable")
 
 以下能力使用 GitHub `main` 源码复现，计划随下一次库发布提供。[主分支接口快照](../pkg.generated.mbti)
 
-- `inspect_placement_pair` 在编写配置前读取两张表的可选坐标列、板面计数和共同位号。长度单位由导出设置决定。生成配置后可用 `validate_placement_setup` 校验坐标列、同面基准和设计表基准的分布。
+- `inspect_placement_pair` 在编写配置前读取两张表的可选坐标列、板面计数和共同位号。长度单位由导出设置决定。生成配置后可用 `validate_placement_setup` 检查坐标列、同面基准及配准候选。基准分布退化、候选超容差或同时存在多个候选时返回 `InputError`。
 - `lookup_reference` 的清除图形复查项附上 `copper.clearance`，包含焊盘引脚、中心坐标、对象和语句编号，以及清除对象的包围范围。报告 JSON v3 的 `pad_evidence[].evidence.clearance` 在 0.3.0 已可读取。
 - `parse_gerber` 和 `parse_gerber_cell` 可传入 `allow_repeated_outline_closure=true`。使用 `audit_gerber_pair` 时，在配置 JSON 中设置 `"allow_repeated_outline_closure": true` 即可启用。[实板样例](cross-eda.md#用原始顶铜核对-q1-与-u2)

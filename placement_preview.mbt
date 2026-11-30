@@ -108,7 +108,7 @@ pub fn inspect_placement_pair(
 }
 
 ///|
-/// Validate a generated setup against the selected source files.
+/// Validate that the selected source files and policy yield a unique alignment.
 pub fn validate_placement_setup(
   baseline : String,
   delivery : String,
@@ -136,9 +136,36 @@ pub fn validate_placement_setup(
     }
     pairs.push({ baseline: design, delivery: factory, })
   }
-  if !baseline_anchor_geometry(pairs, policy).1 {
+  let scope = match policy.placement_import {
+    Some(profile) => profile.scope
+    None => All
+  }
+  let has_bottom = [baseline.rows, delivery.rows].any(rows => {
+    rows
+    .values()
+    .any(part => part.side == Bottom && scope.includes(part.refdes))
+  })
+  let search = candidate_frames(pairs, policy, has_bottom)
+  if !search.baseline_has_area {
     raise InvalidInput(
       "anchors", "设计表中的基准位号共线或过于集中。请选择分布在不同区域的基准器件。",
+    )
+  }
+  if search.accepted.length() > 1 {
+    raise InvalidInput(
+      "alignment", "多个配准候选满足容差。请确认送厂表的底面 X 方向，或更换能区分候选的基准器件。",
+    )
+  }
+  if search.accepted.is_empty() {
+    if search.rejected.all(item => {
+        json_string(item, "reason") == "degenerate_delivery_anchors"
+      }) {
+      raise InvalidInput(
+        "anchors", "送厂表中的基准位号共线或过于集中。请检查坐标列或更换基准器件。",
+      )
+    }
+    raise InvalidInput(
+      "alignment", "基准残差超出容差。请检查两表的单位、坐标列、底面 X 方向和基准位号。",
     )
   }
 }

@@ -123,3 +123,63 @@ test "configuration preview rejects the same collinear design anchors as the aud
     delivery_source="factory",
   )
 }
+
+///|
+test "configuration preflight requires a unique frame with the audit scope" {
+  let baseline = "Ref,PosX,PosY,Rot,Side\nR1,0,0,0,top\nR2,10,0,0,top\nR3,0,20,0,top\nC1,5,4,0,top\nJ1,5,5,0,bottom\n"
+  let policy =
+    #|{"baseline":{"unit":"mm","bottom_x":"direct","angle_sign":1,"top_angle_offset_deg":0,"bottom_angle_offset_deg":0},"delivery":{"unit":"mm","bottom_x":"auto","angle_sign":1,"top_angle_offset_deg":0,"bottom_angle_offset_deg":0},"anchors":["R1","R2","R3"],"rotation":"auto","position_tolerance_mm":0.05,"angle_tolerance_deg":1,"anchor_tolerance_mm":0.02}
+  let direct = policy.replace(
+    old="\"auto\",\"angle_sign\"",
+    new="\"direct\",\"angle_sign\"",
+  )
+  let wrong_units = direct.replace(
+    old="\"delivery\":{\"unit\":\"mm\"",
+    new="\"delivery\":{\"unit\":\"in\"",
+  )
+  let collinear = baseline.replace(old="R3,0,20", new="R3,20,0")
+  for
+    (delivery, config, expected, field, detail) in [
+      (baseline, policy, "ambiguous_frame", "alignment", "多个配准候选"),
+      (baseline, wrong_units, "no_matching_frame", "alignment", "单位"),
+      (collinear, direct, "no_matching_frame", "anchors", "送厂表"),
+    ] {
+    let parsed = read_policy(config)
+    let (design, factory) = read_placement_pair(
+      baseline,
+      delivery,
+      parsed,
+      baseline_source="design",
+      delivery_source="factory",
+    )
+    assert_eq(
+      json_string(audit(design, factory, parsed).report, "reason"),
+      expected,
+    )
+    let setup = Ok(
+      validate_placement_setup(
+        baseline,
+        delivery,
+        config,
+        baseline_source="design",
+        delivery_source="factory",
+      ),
+    ) catch {
+      error => Err(error)
+    }
+    guard! setup is Err(InvalidInput(actual_field, message))
+    assert_eq(actual_field, field)
+    assert_true(message.contains(detail))
+  }
+  let scoped = policy.replace(
+    old="{\"baseline\"",
+    new="{\"placement_import\":{\"exclude_refs\":[\"J1\"]},\"baseline\"",
+  )
+  validate_placement_setup(
+    baseline,
+    baseline,
+    scoped,
+    baseline_source="design",
+    delivery_source="factory",
+  )
+}

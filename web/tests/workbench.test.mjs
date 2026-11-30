@@ -110,15 +110,23 @@ test('preview requires an explicit coordinate basis and generates a usable polic
   await page.getByRole('button', { name: '应用并下载配置' }).click();
   await expect(page.locator('#inspection-message')).toContainText('MISSING');
   await page.locator('#policy-anchors').fill('R1, C1, R2, R3');
+  await page.locator('#delivery-unit').selectOption('mm');
+  await page.getByRole('button', { name: '应用并下载配置' }).click();
+  await expect(page.locator('#inspection-message')).toContainText('请检查两表的单位');
+  await page.locator('#delivery-unit').selectOption('in');
   const policy = JSON.parse(await download(page, '应用并下载配置', 'moonplacement-policy.json'));
   expect(policy.placement_import.delivery.coordinates).toBe('ref');
   await page.getByRole('button', { name: '开始核对' }).click();
   await expect(page.getByRole('status')).toHaveText('核对通过');
+  await page.locator('#delivery-unit').selectOption('mm');
+  await expect(page.locator('#inspection-message')).toHaveText('配置有改动，请重新应用。');
+  await page.getByRole('button', { name: '开始核对' }).click();
+  await expect(page.locator('#result-detail')).toContainText('请上传配置 JSON');
 });
 
-test('the configuration wizard rejects collinear anchors before offering a download', async ({ page }) => {
+test('the configuration wizard catches collinear and ambiguous anchors before downloading', async ({ page }) => {
   await page.goto('/');
-  const csv = 'Ref,PosX,PosY,Rot,Side\nR1,0,0,0,top\nR2,10,0,0,top\nR3,20,0,0,top\nD1,0,10,0,top\n';
+  const csv = 'Ref,PosX,PosY,Rot,Side\nR1,0,0,0,top\nR2,10,0,0,top\nR3,20,0,0,top\nD1,0,10,0,top\nJ1,5,5,0,bottom\n';
   for (const role of ['baseline', 'delivery']) {
     await page.locator(`#${role}`).setInputFiles({
       name: `${role}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv),
@@ -131,6 +139,9 @@ test('the configuration wizard rejects collinear anchors before offering a downl
   await page.getByRole('button', { name: '应用并下载配置' }).click();
   await expect(page.locator('#inspection-message')).toContainText('基准位号共线');
   await page.locator('#policy-anchors').fill('R1,R2,D1');
+  await page.getByRole('button', { name: '应用并下载配置' }).click();
+  await expect(page.locator('#inspection-message')).toContainText('多个配准候选');
+  await page.locator('#delivery-bottom-x').selectOption('direct');
   const policy = JSON.parse(await download(page, '应用并下载配置', 'moonplacement-policy.json'));
   expect(policy.anchors).toEqual(['R1', 'R2', 'D1']);
 });

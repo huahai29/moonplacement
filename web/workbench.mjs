@@ -143,6 +143,7 @@ function closeAudit() {
 function setBusy(busy) {
   run.disabled = demo.disabled = byId('reference-submit').disabled = busy;
   byId('inspect-inputs').disabled = byId('save-policy').disabled = busy;
+  policyBuilder.disabled = busy;
   byId('baseline').disabled = byId('delivery').disabled = busy;
   findingGroup.disabled = busy;
   byId('finding-prev').disabled = busy || !findingPage?.page;
@@ -534,6 +535,11 @@ form.addEventListener('submit', event => {
 demo.addEventListener('click', () => void check(true));
 byId('inspect-inputs').addEventListener('click', () => void inspectInputs());
 byId('save-policy').addEventListener('click', () => void savePolicy());
+policyBuilder.addEventListener('input', () => {
+  if (!generatedPolicy) return;
+  generatedPolicy = undefined;
+  showInspectionMessage('配置有改动，请重新应用。');
+});
 for (const id of ['baseline', 'delivery']) {
   byId(id).addEventListener('change', () => {
     generatedPolicy = undefined;
