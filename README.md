@@ -4,7 +4,10 @@
 
 PCB 送厂前，用 MoonPlacement 对照设计坐标表和送厂坐标表，找出漏件、多件、贴错面、偏位和角度差。手边有 Gerber 铜层的话，还能检查两张表是否把同一颗器件都标错了位置。
 
-## 看一个例子
+## 验收入口
+
+- **在线运行 D1 示例。** 打开工作台，点击「运行 D1 示例」。[在线工作台](https://huahai29.github.io/moonplacement/) · [离线 HTML 报告](docs/demo/panel-d1.html) · [命令行复现](#复现报告)
+- **复验 97 个实板位号。** 用 `main` 源码核对 KiCad 与嘉立创的原始导出。启用重复闭合点兼容，并按 KiCad 设计数据校正封装原点后，53 个顶面、44 个底面位号通过。两张表同时移动 C17 后，铜层仍检出 **0.30 mm** 偏差。[双面实板复验](docs/cross-eda.md#用原始顶铜核对-q1-与-u2)
 
 <!-- demo-summary:start -->
 
@@ -13,15 +16,11 @@ PCB 送厂前，用 MoonPlacement 对照设计坐标表和送厂坐标表，找�
 
 <!-- demo-summary:end -->
 
-[离线 HTML 报告](docs/demo/panel-d1.html)可从 GitHub 下载原文件后用浏览器打开。[复现命令](#复现报告)
-
-[打开在线工作台](https://huahai29.github.io/moonplacement/)可直接运行 D1 示例或选择自己的文件。核对在浏览器中执行。输入位号可查询两表差异、板面、拼板单元和铜层复查原因，预览中有对应器件时会在板图标出。完整 JSON、离线 HTML 或[核验凭据](docs/receipt.md)按需下载。
-
-上传两张表后可用「预览两张坐标表」确认列、板面和共同位号，生成并下载配置。结果中的「问题清单」按差异、人工复查和失败铜层筛选。查到清除图形相关的复查项时，可以在板图标出焊盘和清除对象的包围范围。
-
 ![MoonPlacement 离线报告显示第 2 行第 2 列的 D1 铜层偏差](docs/demo/panel-d1.png)
 
 ## 安装并运行
+
+以下命令从 GitHub `main` 构建 CLI。在线工作台也随 `main` 部署。MoonBit 项目可用 `moon add huahai29/moonplacement@0.3.0` 安装已发布的库，复现三个库示例和 44 个底面位号的实板案例。[GitHub Release](https://github.com/huahai29/moonplacement/releases/tag/v0.3.0) · [Mooncakes 0.3.0](https://mooncakes.io/docs/huahai29/moonplacement@0.3.0) · [API 版本说明](docs/api.md)
 
 MoonPlacement 0.3.0 起最低支持 `moonc 1.0.0-rc1`。源码与 CI 使用 `moonc 1.0.0-rc1+3c0520448` 验证，可运行 `moon version --all` 查看本机版本。命令行还需要 Node.js 22.3 或更新版本。[安装 MoonBit](https://www.moonbitlang.com/download/) · [工具链选择](docs/releasing.md#工具链)
 
@@ -46,6 +45,8 @@ node _build/js/debug/build/cmd/main/main.js examples/baseline.csv examples/deliv
 
 ## 核对自己的板子
 
+工作台在浏览器内核对文件。上传两张表后，可用「预览两张坐标表」核对列、板面和共同位号，再生成配置。结果可按差异、人工复查和失败铜层筛选。输入位号可查看两表差异和铜层证据，清除图形的复查项会在板图标出焊盘和清除范围。结果可下载为 JSON、离线 HTML 或核验凭据。[核验凭据](docs/receipt.md)
+
 1. 导出同一版 PCB 的设计表和送厂表，保存为 UTF-8 CSV。支持 KiCad 位置表和嘉立创 CPL 风格的列名。
 2. 复制[示例配置](examples/policy.json)，填写单位、底面 X 和角度约定，选至少三颗位置分散且确认正确的器件作为对齐基准。自动判断底面 X 时，选一颗远离 X=0 的底面基准。
 3. 运行上面的命令。核对铜层时，先传顶层、再传底层。Gerber 与设计坐标表须使用同一原点和坐标方向。
@@ -65,10 +66,8 @@ KiCad 与嘉立创 EDA 混用时，可在同一份配置里选择封装原点或
 
 ## 可复现案例
 
-在 MoonBit 项目中运行 `moon add huahai29/moonplacement@0.3.0`。[公共 API](docs/api.md) · [0.3.0 更新与复现](docs/release-0.3.0.md)
-
 - [KiCad 双面实导出](examples/README.md#铜层实导出验证)可复现两张表都标错 C7 时，铜层如何查出偏移。
-- [KiCad 与嘉立创 EDA 双面实板对照](docs/cross-eda.md)使用两款软件各自的原始坐标表，比较封装中心与原点口径，并用原始底铜复核 C17 偏移。
+- [KiCad 与嘉立创 EDA 坐标口径](docs/cross-eda.md#两份原始坐标表)说明封装中心与封装原点的区别，并给出原始坐标表和导入配置。
 - [拼板单元核对](examples/README.md#核对拼板单元)用 `--panel-cell 2,2` 定位到指定单元的 D1。[验收结果摘要](docs/acceptance-results.md)集中记录这些案例的测量值。
 - [开源实板拼板验收](docs/real-panel.md)：用 KiCad 原生导出核对 2×2 实板拼板。0.2.0 也可直接核对基于同一双面铜层构造的 [10×10 SR 拼板](docs/panel-benchmark.md#直接解析指定单元)。
 - [块光圈与 PyGerber 对照](docs/gerber-acceptance.md#块光圈与独立对照)：核验展开前后的拼板几何，并对比 KiCad 实际导出铜层的采样点。
@@ -76,7 +75,7 @@ KiCad 与嘉立创 EDA 混用时，可在同一份配置里选择封装原点或
 
 CI 在 Windows 和 Linux 上用 Node.js 22 和 24 验证 CLI。两平台在 Node.js 22 下还会逐项比对报告，含中文路径下生成 HTML 的案例。[一致性检查](docs/platform-validation.md)
 
-解析、配准和判定由 MoonBit 实现。Gerber 2024.05 是兼容目标，当前覆盖以验收表为准。KiCad 和 PyGerber 只用于验证样例。[语言构成](docs/languages.md) · [设计范围](docs/architecture.md#设计范围)
+解析、配准和判定由 MoonBit 实现。当前支持范围以命令矩阵中已验证的 Gerber 2024.05 语义为准。KiCad 和 PyGerber 只用于验证样例。[Gerber 命令矩阵](docs/gerber-acceptance.md#规范命令矩阵) · [语言构成](docs/languages.md) · [设计范围](docs/architecture.md#设计范围)
 
 | 读源码 | 入口 |
 | --- | --- |

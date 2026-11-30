@@ -1,12 +1,14 @@
 # Gerber 2024.05 验收
 
-## 完整格式支持目标
+## 当前支持范围与兼容目标
+
+当前支持命令矩阵中已验证的 **Ucamco Gerber Layer Format Specification 2024.05** 语义，用于外层铜的焊盘核对。部分处理项的语义和拒收条件见各行说明。
 
 完整读取并求值 **Ucamco Gerber Layer Format Specification 2024.05 的现行图层文件**，从标准命令重建图形及其属性，再为双面 PCB 装配核验提供可追溯的焊盘证据。目标按规范第 2.8 节命令表、第 3 至 5 章语法与语义以及第 2.12 节的读取器要求验收。第 8 章废弃命令单列兼容情况。Gerber Job、钻孔文件和 Gerber 写出另行定义。[Ucamco 2024.05 规范](https://www.ucamco.com/files/downloads/file_en/456/gerber-layer-format-specification-revision-2024-05_en.pdf)
 
 铜层读取、光圈几何、坐标配准、位号关联、证据判定和报告由 MoonBit 实现。Node.js 提供命令行宿主。KiCad 用于生成独立测试输入，运行核验只需已有的 CSV、配置和 Gerber 文件。
 
-光圈宏轮廓默认按严格模式校验。配置可启用 `allow_repeated_outline_closure`，处理多写一次且坐标完全相同的闭合点。解析器去掉这一条零长度边，再检查剩余轮廓的闭合、自交和有效面积。报告的 `pad_warnings` 记录宏名和修正前后的顶点数。[顶铜实板复验](cross-eda.md#用原始顶铜核对-q1-与-u2)
+光圈宏轮廓默认按严格模式校验。GitHub `main` 的配置可启用 `allow_repeated_outline_closure`，处理多写一次且坐标完全相同的闭合点。解析器去掉这一条零长度边，再检查剩余轮廓的闭合、自交和有效面积。报告的 `pad_warnings` 记录宏名和修正前后的顶点数。[顶铜实板复验](cross-eda.md#用原始顶铜核对-q1-与-u2)
 
 ## 规范命令矩阵
 
